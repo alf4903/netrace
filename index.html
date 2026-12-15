@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Net Race</title>
+<style>
+:root{
+  --bg:#fff7ed; --panel:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#ea580c; --accent-d:#c2410c; --p1:#2563eb; --p2:#dc2626; --ok:#16a34a; --bad:#dc2626;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#111827; --panel:#1f2937; --ink:#f3f4f6; --muted:#9ca3af; --line:#374151; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{max-width:980px;margin:0 auto;padding:10px 12px calc(24px + env(safe-area-inset-bottom))}
+h1{margin:0;font-size:28px;letter-spacing:.5px}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){background:var(--accent-d)}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text]{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-transform:uppercase;letter-spacing:4px;width:140px;text-align:center}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+
+/* lobby */
+.lobby{text-align:center;padding-top:28px}
+.lobby .sub{margin:6px 0 22px;color:var(--muted)}
+.lobby .menu{display:grid;gap:10px;max-width:340px;margin:0 auto}
+.code{font-size:44px;font-weight:800;letter-spacing:10px;color:var(--accent);margin:8px 0}
+.status{margin-top:14px;min-height:20px;font-size:14px}
+details{margin-top:18px;text-align:left}
+summary{cursor:pointer;font-weight:600}
+
+/* topbar */
+.top{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.score{border:2px solid var(--line);border-radius:14px;padding:8px 12px;background:var(--panel)}
+.score.me{border-color:currentColor}
+.score.p1{color:var(--p1)} .score.p2{color:var(--p2)}
+.score b{display:block;font-size:20px;color:var(--ink)}
+.score small{font-weight:700}
+.meta{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 0;font-size:13px;color:var(--muted)}
+
+/* cards */
+.cards{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-left:8px solid var(--c);border-radius:12px;padding:8px 10px;background:var(--panel)}
+.card.active{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.badge{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.ctext{flex:1;min-width:0}
+.pill{display:inline-block;font-size:11px;font-weight:700;color:#fff;padding:1px 7px;border-radius:99px;margin-right:4px}
+.pill.p1{background:var(--p1)} .pill.p2{background:var(--p2)}
+
+/* main layout */
+.main{display:grid;gap:10px;margin-top:10px}
+@media (min-width:760px){ .main{grid-template-columns:minmax(300px,420px) 1fr} }
+#boardwrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;touch-action:none}
+#board{width:100%;height:auto;display:block;max-height:78vh;user-select:none}
+.tools .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.rotbox{display:flex;gap:12px;align-items:center;margin-bottom:4px}
+.rotbox .prev{width:84px;height:84px;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.stepper{display:inline-flex;align-items:center;gap:6px;margin-right:12px}
+.stepper button{padding:4px 10px}
+.log{font-size:13px;line-height:1.5;max-height:130px;overflow:auto}
+.log div{border-bottom:1px dashed var(--line);padding:2px 0}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t td,table.t th{border:1px solid var(--line);padding:4px 8px;text-align:left}
+
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;padding:10px 16px;border-radius:12px;color:#fff;font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+#toast.ok{background:var(--ok)} #toast.bad{background:var(--bad)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:30;padding:20px}
+.overlay .box{background:var(--panel);border-radius:18px;padding:24px;max-width:360px;text-align:center}
+.overlay h2{margin:0 0 8px;font-size:30px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
+<script>
+'use strict';
+/* =====================================================================
+   NET RACE  -  satu file HTML, 2 device (peer-to-peer via PeerJS)
+   Bagian 1: LOGIKA (geometri, validasi jaring-jaring, aturan game)
+   Bagian 2: UI + jaringan
+   ===================================================================== */
+
+/* ------------------------------ konfigurasi ------------------------------ */
+const W = 10, H = 13;                // papan 10 kolom x 13 baris
+const START_MONEY = 10000;
+const DECK_COPIES = 2;
+const MAX_T = 8;                     // tinggi maksimum box/prisma yang dikenali
+const WRONG_COOLDOWN = 5000;         // ms jeda setelah salah submit
+const PEER_PREFIX = 'netrace-';
+
+const DECK_DEFS = [
+  { t: '1 × Slice',                v: [6],    m: 1000, u: 2000 },
+  { t: '2 × Slice',                v: [6, 6], m: 2000, u: 4000 },   // muat di papan 10×13 (tidak muat di 9×10)
+  { t: '1 × Personal',            v: [8],    m: 2000, u: 3000 },
+  { t: 'Volume 8',                 v: [8],    m: 2000, u: 4000 },
+  { t: '1 × Sharing',             v: [24],   m: 4000, u: 7000 },
+  { t: 'Volume 24',                v: [24],   m: 4000, u: 8000 },
+  { t: '1 × Slice + 1 × Personal', v: [6, 8], m: 3000, u: 6000 },
+  { t: '1 × Personal, Volume 8',  v: [8],    m: 2000, u: 4000 },
+  { t: 'Volume 12',                v: [12],   m: 3000, u: 6000 },
+  { t: '2 × Personal',            v: [8, 8], m: 4000, u: 7000 },
+];
+
+/* ------------------------------ geometri 2D ------------------------------ */
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
+const dot2 = (a, b) => a[0] * b[0] + a[1] * b[1];
+const len2d = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+const EPS = 1e-6;                                   // toleransi geometri (rotasi bebas -> bilangan desimal)
+const eqp = (a, b) => Math.abs(a[0] - b[0]) < EPS && Math.abs(a[1] - b[1]) < EPS;
+const near = (a, b) => Math.abs(a - b) < EPS;
+
+function area2(p) {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return s;
+}
+function orient(p) { return area2(p) >= 0 ? p.map(q => q.slice()) : p.map(q => q.slice()).reverse(); }
+
+/* dua poligon cembung: bertumpuk (luas irisan > 0)? menempel saja = false */
+function overlaps(A, B) {
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      let n = [b[1] - a[1], a[0] - b[0]];
+      const nl = Math.hypot(n[0], n[1]);
+      if (nl < EPS) continue;
+      n = [n[0] / nl, n[1] / nl];
+      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+      for (const p of A) { const d = dot2(p, n); if (d < minA) minA = d; if (d > maxA) maxA = d; }
+      for (const p of B) { const d = dot2(p, n); if (d < minB) minB = d; if (d > maxB) maxB = d; }
+      if (maxA <= minB + EPS || maxB <= minA + EPS) return false;
+    }
+  }
+  return true;
+}
+/* panjang kontak dua ruas garis yang segaris (0 jika tidak segaris / hanya titik) */
+function sharedSegment(a1, a2, b1, b2) {
+  const d = sub(a2, a1), dl = Math.hypot(d[0], d[1]);
+  if (dl < EPS) return 0;
+  if (Math.abs(cross2(d, sub(b1, a1))) / dl > EPS || Math.abs(cross2(d, sub(b2, a1))) / dl > EPS) return 0;
+  const t1 = dot2(sub(b1, a1), d) / dl, t2 = dot2(sub(b2, a1), d) / dl;      // posisi sepanjang sisi a (satuan panjang)
+  const lo = Math.max(0, Math.min(t1, t2)), hi = Math.min(dl, Math.max(t1, t2));
+  return hi - lo > EPS ? hi - lo : 0;
+}
+/* bersentuhan sisi dengan panjang kontak > 0 (titik sudut saja = tidak) */
+function touches(A, B) {
+  for (let i = 0; i < A.length; i++)
+    for (let j = 0; j < B.length; j++)
+      if (sharedSegment(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length]) > 0) return true;
+  return false;
+}
+function pointInPoly(pt, P) {            // P berorientasi positif
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    if (cross2(sub(b, a), sub(pt, a)) < 0) return false;
+  }
+  return true;
+}
+function components(pieces) {
+  const seen = new Set(), out = [];
+  for (const p of pieces) {
+    if (seen.has(p.id)) continue;
+    const comp = [p], stack = [p];
+    seen.add(p.id);
+    while (stack.length) {
+      const a = stack.pop();
+      for (const b of pieces) {
+        if (!seen.has(b.id) && touches(a.pts, b.pts)) { seen.add(b.id); comp.push(b); stack.push(b); }
+      }
+    }
+    out.push(comp);
+  }
+  return out;
+}
+
+/* ------------------------------ bangun ruang ------------------------------ */
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len3 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+function makeSolid(name, volume, verts, faces) {
+  const c = [0, 0, 0];
+  for (const v of verts) { c[0] += v[0] / verts.length; c[1] += v[1] / verts.length; c[2] += v[2] / verts.length; }
+  faces = faces.map(f => {
+    const n = cross3(sub3(verts[f[1]], verts[f[0]]), sub3(verts[f[2]], verts[f[0]]));
+    const fc = [0, 0, 0];
+    for (const i of f) { fc[0] += verts[i][0] / f.length; fc[1] += verts[i][1] / f.length; fc[2] += verts[i][2] / f.length; }
+    return dot3(n, sub3(fc, c)) < 0 ? f.slice().reverse() : f;       // arah keluar (CCW dari luar)
+  });
+  const edgeMap = new Map();
+  const lens = faces.map((Q, fi) => Q.map((v, k) => {
+    edgeMap.set(v + ',' + Q[(k + 1) % Q.length], [fi, k]);
+    return len3(verts[v], verts[Q[(k + 1) % Q.length]]);
+  }));
+  return { name, volume, verts, faces, edgeMap, lens };
+}
+function boxSolid(w, d, h) {
+  const v = [[0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0], [0, 0, h], [w, 0, h], [w, d, h], [0, d, h]];
+  const f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]];
+  const name = (w === d && d === h) ? `kubus ${w}×${w}×${w}` : `balok ${w}×${d}×${h}`;
+  return makeSolid(name, w * d * h, v, f);
+}
+function prismSolid(t) {            // alas segitiga siku-siku 3-4-5, tinggi prisma t
+  const v = [[0, 0, 0], [3, 0, 0], [0, 4, 0], [0, 0, t], [3, 0, t], [0, 4, t]];
+  const f = [[0, 1, 2], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]];
+  return makeSolid(`prisma segitiga (alas 3-4-5) tinggi ${t}`, 6 * t, v, f);
+}
+const SOLIDS = [];
+for (let t = 1; t <= MAX_T; t++) SOLIDS.push(boxSolid(2, 2, t));       // alas persegi 2x2
+for (let t = 1; t <= MAX_T; t++) SOLIDS.push(prismSolid(t));
+
+/* ------------------------- validasi jaring-jaring ------------------------- */
+function netAdjacency(polys) {
+  const adj = polys.map(() => []);
+  let edges = 0;
+  for (let i = 0; i < polys.length; i++) {
+    for (let j = i + 1; j < polys.length; j++) {
+      const P = polys[i], Q = polys[j];
+      for (let a = 0; a < P.length; a++) {
+        const a1 = P[(a + 1) % P.length];
+        for (let b = 0; b < Q.length; b++) {
+          const b1 = Q[(b + 1) % Q.length];
+          if (sharedSegment(P[a], a1, Q[b], b1) > 0) {
+            if (eqp(P[a], b1) && eqp(a1, Q[b])) {            // sisi sama persis
+              adj[i].push({ a, j, b });
+              adj[j].push({ a: b, j: i, b: a });
+              edges++;
+            } else return null;                               // menempel sebagian / tidak pas
+          }
+        }
+      }
+    }
+  }
+  return { adj, edges };
+}
+function foldsInto(polys, solid) {
+  const n = polys.length;
+  if (n !== solid.faces.length) return false;
+  const A = netAdjacency(polys);
+  if (!A || A.edges !== n - 1) return false;                  // harus pohon
+  const len = polys.map(P => P.map((p, k) => len2d(p, P[(k + 1) % P.length])));
+  for (let f = 0; f < n; f++) {
+    const Q = solid.faces[f];
+    if (Q.length !== polys[0].length) continue;
+    for (let r = 0; r < Q.length; r++) {
+      let ok = true;
+      for (let k = 0; k < Q.length; k++) if (!near(len[0][k], solid.lens[f][(k + r) % Q.length])) { ok = false; break; }
+      if (!ok) continue;
+      const map = new Array(n).fill(null), used = new Set([f]);
+      map[0] = polys[0].map((_, k) => Q[(k + r) % Q.length]);
+      const queue = [0];
+      let good = true;
+      while (queue.length && good) {
+        const i = queue.shift();
+        for (const { a, j, b } of A.adj[i]) {
+          if (map[j]) continue;
+          const m = polys[i].length;
+          const U = map[i][a], V = map[i][(a + 1) % m];
+          const hit = solid.edgeMap.get(V + ',' + U);
+          if (!hit) { good = false; break; }
+          const [G, g] = hit;
+          const QG = solid.faces[G], nj = polys[j].length;
+          if (used.has(G) || QG.length !== nj) { good = false; break; }
+          const mj = new Array(nj);
+          for (let k = 0; k < nj; k++) {
+            if (!near(len[j][(b + k) % nj], solid.lens[G][(g + k) % nj])) { good = false; break; }
+            mj[(b + k) % nj] = QG[(g + k) % nj];
+          }
+          if (!good) break;
+          map[j] = mj; used.add(G); queue.push(j);
+        }
+      }
+      if (good && map.every(Boolean)) return true;
+    }
+  }
+  return false;
+}
+function mirrorPolys(polys) { return polys.map(P => orient(P.map(([x, y]) => [-x, y]))); }
+/* jaring-jaring ini bisa dilipat jadi solid yang mana? (null jika tidak ada) */
+function identifyNet(polys) {
+  polys = polys.map(orient);
+  const mir = mirrorPolys(polys);
+  for (const s of SOLIDS) {
+    if (s.faces.length !== polys.length) continue;
+    if (foldsInto(polys, s) || foldsInto(mir, s)) return s;
+  }
+  return null;
+}
+
+/* ------------------------------ bidang (piece) ------------------------------ */
+function normalizePiece(kind, pts) {
+  /* Menerima bidang pada sudut BEBAS. Bentuk dibangun ulang dari sudut-siku + panjang sisi bulat,
+     sehingga kesalahan pembulatan dari klien tidak ikut terbawa (persegi panjang w×h, atau segitiga 3-4-5). */
+  const n = kind === 'rect' ? 4 : kind === 'tri' ? 3 : 0;
+  if (!n || !Array.isArray(pts) || pts.length !== n) return null;
+  if (!pts.every(q => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0]) < 100 && Math.abs(q[1]) < 100)) return null;
+  const TOL = 1e-4, isInt = x => Math.abs(x - Math.round(x)) < TOL;
+  const corner = (r, a, b) => {
+    const u = sub(a, r), v = sub(b, r), lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+    if (lu < 0.5 || lv < 0.5) return null;
+    if (Math.abs(dot2(u, v)) / (lu * lv) > TOL) return null;
+    if (!isInt(lu) || !isInt(lv)) return null;
+    return { u: [u[0] / lu, u[1] / lu], v: [v[0] / lv, v[1] / lv], a: Math.round(lu), b: Math.round(lv) };
+  };
+  if (kind === 'rect') {
+    const c = corner(pts[0], pts[1], pts[3]); if (!c) return null;
+    const mx = Math.max(W, H);
+    if (c.a < 1 || c.b < 1 || c.a > mx || c.b > mx) return null;
+    const p0 = pts[0];
+    const p1 = [p0[0] + c.u[0] * c.a, p0[1] + c.u[1] * c.a], p3 = [p0[0] + c.v[0] * c.b, p0[1] + c.v[1] * c.b];
+    const p2 = [p1[0] + c.v[0] * c.b, p1[1] + c.v[1] * c.b];
+    if (Math.hypot(p2[0] - pts[2][0], p2[1] - pts[2][1]) > 1e-3) return null;
+    return orient([p0, p1, p2, p3]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const c = corner(pts[i], pts[(i + 1) % 3], pts[(i + 2) % 3]);
+    if (!c || [c.a, c.b].sort().join() !== '3,4') continue;
+    const r = pts[i];
+    return orient([r, [r[0] + c.u[0] * c.a, r[1] + c.u[1] * c.a], [r[0] + c.v[0] * c.b, r[1] + c.v[1] * c.b]]);
+  }
+  return null;
+}
+/* pesan error jika bidang tidak boleh ditaruh; null jika boleh */
+function checkPlace(pieces, card, poly, maxPieces) {
+  for (const [x, y] of poly) if (x < -EPS || y < -EPS || x > W + EPS || y > H + EPS) return 'Di luar papan.';
+  if (pieces.filter(p => p.card === card).length >= maxPieces) return 'Jumlah bidang untuk kartu ini sudah maksimal.';
+  for (const q of pieces) {
+    if (overlaps(poly, q.pts)) return 'Bertumpuk dengan bidang lain.';
+    if (q.card !== card && touches(poly, q.pts)) return `Bersentuhan dengan jaring-jaring kartu ${q.card}.`;
+  }
+  return null;
+}
+
+/* ---------------------------------- game ---------------------------------- */
+const ok = (msg = '') => ({ ok: true, msg });
+const fail = msg => ({ ok: false, msg });
+const rp = n => 'Rp' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+class Game {
+  constructor() {
+    this.money = { 1: START_MONEY, 2: START_MONEY };
+    this.boards = { 1: [], 2: [] };
+    this.claims = {};                       // huruf -> [pemain]
+    this.table = [];
+    this.wins = { 1: 0, 2: 0 };
+    this.votes = { shuffle: [], end: [] };
+    this.lastWrong = { 1: 0, 2: 0 };
+    this.finished = false;
+    this.log = [];
+    this.nextId = 1;
+    this.deck = this.buildDeck();
+    this.reveal();
+  }
+  say(t) { this.log.push(t); if (this.log.length > 30) this.log.shift(); }
+  buildDeck() {
+    const d = [];
+    for (let c = 0; c < DECK_COPIES; c++) for (const x of DECK_DEFS) d.push({ text: x.t, vols: x.v.slice(), modal: x.m, upah: x.u, letter: '' });
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  }
+  reveal() {
+    while (this.table.length < 3 && this.deck.length) {
+      const c = this.deck.pop();
+      const used = new Set(this.table.map(x => x.letter));
+      c.letter = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !used.has(l));
+      this.table.push(c);
+      this.say(`Kartu ${c.letter} dibuka: ${c.text}`);
+    }
+    this.checkAutoEnd();
+  }
+  cardOf(l) { return this.table.find(c => c.letter === l) || null; }
+  claimed(p, l) { return (this.claims[l] || []).includes(p); }
+
+  apply(p, a) {
+    if (this.finished) return fail('Permainan sudah selesai.');
+    switch (a && a.type) {
+      case 'claim': return this.claim(p, a.card);
+      case 'place': return this.place(p, a.card, a.kind, a.pts);
+      case 'remove': return this.remove(p, a.id);
+      case 'clear': return this.clearCard(p, a.card);
+      case 'submit': return this.submit(p, a.card);
+      case 'shuffle': return this.voteShuffle(p);
+      case 'end': return this.voteEnd(p);
+    }
+    return fail('Aksi tidak dikenal.');
+  }
+  claim(p, l) {
+    const c = this.cardOf(l);
+    if (!c) return fail('Kartu tidak ada di meja.');
+    if (this.claimed(p, l)) return fail('Kartu ini sudah kamu ambil.');
+    if (this.money[p] < c.modal) return fail('Uang tidak cukup untuk modal.');
+    this.money[p] -= c.modal;
+    (this.claims[l] = this.claims[l] || []).push(p);
+    this.say(`P${p} mengambil kartu ${l} (modal ${rp(c.modal)})`);
+    return ok(`Modal ${rp(c.modal)} dibayar. Silakan susun kartu ${l}!`);
+  }
+  place(p, l, kind, pts) {
+    const c = this.cardOf(l);
+    if (!c || !this.claimed(p, l)) return fail('Ambil kartu dulu (bayar modal).');
+    const poly = normalizePiece(kind, pts);
+    if (!poly) return fail('Bentuk bidang tidak valid.');
+    const err = checkPlace(this.boards[p], l, poly, 6 * c.vols.length);
+    if (err) return fail(err);
+    this.boards[p].push({ id: this.nextId++, card: l, kind, pts: poly });
+    return ok();
+  }
+  remove(p, id) {
+    const i = this.boards[p].findIndex(x => x.id === id);
+    if (i < 0) return fail('Bidang tidak ditemukan.');
+    this.boards[p].splice(i, 1);
+    return ok();
+  }
+  clearCard(p, l) {
+    this.boards[p] = this.boards[p].filter(x => x.card !== l);
+    return ok(`Susunan kartu ${l} dikosongkan.`);
+  }
+  submit(p, l) {
+    const c = this.cardOf(l);
+    if (!c || !this.claimed(p, l)) return fail('Kartu ini tidak sedang kamu kerjakan.');
+    const now = Date.now();
+    if (now < this.lastWrong[p] + WRONG_COOLDOWN)
+      return fail(`Tunggu ${Math.ceil((this.lastWrong[p] + WRONG_COOLDOWN - now) / 1000)} detik setelah salah submit.`);
+    const pcs = this.boards[p].filter(x => x.card === l);
+    if (!pcs.length) return fail('Belum ada bidang di papan untuk kartu ini.');
+    const wrong = msg => { this.lastWrong[p] = now; return fail(msg); };
+    const comps = components(pcs);
+    if (comps.length !== c.vols.length)
+      return wrong(`Kartu butuh ${c.vols.length} box, tetapi di papan ada ${comps.length} susunan terpisah.`);
+    const found = [];
+    for (const comp of comps) {
+      const s = identifyNet(comp.map(x => x.pts));
+      if (!s) return wrong(`Susunan ${comp.length} bidang itu belum bisa dilipat menjadi box (kubus/balok/prisma) yang valid.`);
+      found.push(s);
+    }
+    const got = found.map(s => s.volume).sort((a, b) => a - b);
+    const want = c.vols.slice().sort((a, b) => a - b);
+    if (got.join() !== want.join())
+      return wrong(`Jaringmu membentuk ${found.map(s => `${s.name} (V=${s.volume})`).join(' + ')}, sedangkan kartu meminta volume ${want.join(' + ')}.`);
+
+    /* benar & tercepat */
+    this.money[p] += c.upah;
+    this.wins[p]++;
+    let note = `P${p} menyelesaikan kartu ${l} lebih dulu: upah ${rp(c.upah)}!`;
+    const other = 3 - p;
+    if (this.claimed(other, l)) note += ` P${other} tidak dapat upah, modal ${rp(c.modal)} hangus.`;
+    this.say(note);
+    this.table = this.table.filter(x => x !== c);
+    delete this.claims[l];
+    for (const q of [1, 2]) this.boards[q] = this.boards[q].filter(x => x.card !== l);
+    this.votes = { shuffle: [], end: [] };
+    this.reveal();
+    return ok(note);
+  }
+  voteShuffle(p) {
+    if (!this.votes.shuffle.includes(p)) this.votes.shuffle.push(p);
+    if (this.votes.shuffle.length < 2) return ok('Menunggu lawan setuju mengacak ulang kartu.');
+    this.votes.shuffle = [];
+    if (this.boards[1].length || this.boards[2].length) return fail('Kosongkan papan dulu sebelum mengacak ulang kartu.');
+    for (const l of Object.keys(this.claims)) { const c = this.cardOf(l); for (const q of this.claims[l]) this.money[q] += c.modal; }
+    this.claims = {};
+    this.deck.push(...this.table.map(c => ({ ...c, letter: '' })));
+    this.table = [];
+    for (let i = this.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]]; }
+    this.say('Kartu dikembalikan & diacak ulang (modal dikembalikan).');
+    this.reveal();
+    return ok('Kartu diacak ulang.');
+  }
+  voteEnd(p) {
+    if (!this.votes.end.includes(p)) this.votes.end.push(p);
+    if (this.votes.end.length < 2) return ok('Menunggu lawan setuju mengakhiri permainan.');
+    this.finished = true;
+    this.say('Kedua pemain sepakat cukup. Permainan selesai.');
+    return ok('Permainan selesai.');
+  }
+  checkAutoEnd() {
+    if (!this.deck.length && !this.table.length) { this.finished = true; this.say('Kartu pesanan habis. Permainan selesai.'); return; }
+    if (!Object.keys(this.claims).length) {
+      const cheapest = Math.min(...this.table.concat(this.deck).map(c => c.modal));
+      if (this.money[1] < cheapest && this.money[2] < cheapest) { this.finished = true; this.say('Tidak ada yang mampu membayar modal. Permainan selesai.'); }
+    }
+  }
+  result() {
+    const a = this.money[1], b = this.money[2];
+    if (a !== b) return a > b ? 1 : 2;
+    if (this.wins[1] !== this.wins[2]) return this.wins[1] > this.wins[2] ? 1 : 2;
+    return 0;
+  }
+  view(p) {
+    const opp = 3 - p, cnt = {};
+    for (const x of this.boards[opp]) cnt[x.card] = (cnt[x.card] || 0) + 1;
+    return {
+      me: p, money: { ...this.money }, wins: { ...this.wins }, deck: this.deck.length,
+      table: this.table.map(c => ({ letter: c.letter, text: c.text, vols: c.vols, modal: c.modal, upah: c.upah, claims: (this.claims[c.letter] || []).slice() })),
+      myBoard: this.boards[p].map(x => ({ id: x.id, card: x.card, kind: x.kind, pts: x.pts })),
+      oppCounts: cnt, votes: { shuffle: this.votes.shuffle.slice(), end: this.votes.end.slice() },
+      finished: this.finished, winner: this.finished ? this.result() : null,
+      cooldown: Math.max(0, this.lastWrong[p] + WRONG_COOLDOWN - Date.now()),
+      log: this.log.slice(-6),
+    };
+  }
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { Game, identifyNet, foldsInto, boxSolid, prismSolid, SOLIDS, overlaps, touches, components, orient,
+                     normalizePiece, checkPlace, W, H, DECK_DEFS, mirrorPolys, netAdjacency };
+}
+
+/* =====================================================================
+   BAGIAN 2 : UI + JARINGAN
+   ===================================================================== */
+const S = 40;                                         // px per kotak di SVG
+const PALETTE = ['#f97316', '#10b981', '#8b5cf6', '#ec4899', '#0ea5e9', '#eab308', '#14b8a6', '#ef4444'];
+const colorOf = l => PALETTE[(l.charCodeAt(0) - 65) % PALETTE.length];
+
+const ui = {
+  screen: 'lobby', mode: null, me: 1, view: null, code: '', status: '',
+  tool: { kind: 'sq', w: 2, h: 3, rot: 0, flip: false },   // rot = derajat 0..359, langkah 1°
+  active: null, erase: false, hover: null, magnet: true,
+};
+let game = null, peer = null, conn = null, toastTimer = null;
+
+/* ---------- rotasi bebas (0–359°, langkah 1°) ---------- */
+const rad = d => d * Math.PI / 180;
+const normDeg = d => ((Math.round(Number(d)) % 360) + 360) % 360;
+function rotPt([x, y], deg) {                         // searah jarum jam di layar (sumbu y ke bawah)
+  const d = normDeg(deg);
+  let c, s;
+  if (d % 90 === 0) [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][d / 90];   // kelipatan 90° dihitung persis
+  else { c = Math.cos(rad(d)); s = Math.sin(rad(d)); }
+  return [x * c - y * s, x * s + y * c];
+}
+const isAxisAngle = a => Math.abs(Math.sin(2 * a)) < 1e-9;      // sisi sejajar sumbu papan?
+
+/* ---------- bentuk bidang yang sedang dipilih ---------- */
+function toolShape() {
+  const t = ui.tool;
+  let p = t.kind === 'sq' ? [[0, 0], [2, 0], [2, 2], [0, 2]]
+        : t.kind === 'rect' ? [[0, 0], [t.w, 0], [t.w, t.h], [0, t.h]]
+        : [[0, 0], [3, 0], [0, 4]];
+  if (t.flip) p = p.map(([x, y]) => [-x, y]);
+  p = p.map(q => rotPt(q, t.rot));
+  const mx = Math.min(...p.map(q => q[0])), my = Math.min(...p.map(q => q[1]));
+  p = p.map(([x, y]) => [x - mx, y - my]);
+  return { pts: p, kind: t.kind === 'tri' ? 'tri' : 'rect', w: Math.max(...p.map(q => q[0])), h: Math.max(...p.map(q => q[1])), axis: normDeg(t.rot) % 90 === 0 };
+}
+function setRot(deg, live) {
+  ui.tool.rot = normDeg(deg);
+  if (live) updateRotUI(live); else render();
+}
+function rotateTool(dir) { setRot(ui.tool.rot + (dir > 0 ? 90 : -90)); }     // ±90°
+function updateRotUI(src) {                           // perbarui tanpa merender ulang (supaya slider tidak putus saat digeser)
+  const sh = toolShape(), $ = id => document.getElementById(id);
+  const set = (id, f) => { const el = $(id); if (el) f(el); };
+  set('rotlbl', el => { el.textContent = ui.tool.rot + '°'; });
+  if (src !== 'rotrange') set('rotrange', el => { el.value = ui.tool.rot; });
+  if (src !== 'rotnum') set('rotnum', el => { el.value = ui.tool.rot; });
+  set('prevpoly', el => el.setAttribute('points', sh.pts.map(([x, y]) => `${x},${y}`).join(' ')));
+  set('prevsvg', el => el.setAttribute('viewBox', previewBox(sh)));
+  renderBoardOnly();
+}
+function previewBox(sh) {
+  const m = 0.6;
+  return `${-m} ${-m} ${sh.w + 2 * m} ${sh.h + 2 * m}`;
+}
+/* sudut (mod 90°) bidang terakhir pada kartu aktif -> untuk tombol "Samakan sudut" */
+function lastPieceAngle() {
+  const v = ui.view; if (!v) return null;
+  const mine = v.myBoard.filter(p => p.card === ui.active);
+  if (!mine.length) return null;
+  const P = mine[mine.length - 1].pts;
+  let best = null;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!best || l < best.l - 1e-9) best = { l, a: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI };
+  }
+  return ((best.a % 90) + 90) % 90;
+}
+
+/* ---------- magnet: tempelkan sisi bidang ke sisi bidang lain pada kartu yang sama ---------- */
+function magnetSnap(pts, others) {
+  const ANG = 7, DIST = 0.8;                          // toleransi sudut (derajat) dan jarak (kotak)
+  const n = pts.length;
+  const cx = pts.reduce((a, q) => a + q[0], 0) / n, cy = pts.reduce((a, q) => a + q[1], 0) / n;
+  let best = null;
+  for (const q of others) {
+    const m = q.pts.length;
+    for (let j = 0; j < m; j++) {
+      const e0 = q.pts[j], e1 = q.pts[(j + 1) % m];
+      const eAng = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
+      for (let i = 0; i < n; i++) {
+        const g0 = pts[i], g1 = pts[(i + 1) % n];
+        const gAng = Math.atan2(g1[1] - g0[1], g1[0] - g0[0]);
+        if (isAxisAngle(eAng) && isAxisAngle(gAng)) continue;      // sama-sama lurus di kotak: sudah pas
+        let r = eAng + Math.PI - gAng;
+        r = Math.atan2(Math.sin(r), Math.cos(r));
+        if (Math.abs(r) > rad(ANG)) continue;
+        const co = Math.cos(r), si = Math.sin(r);
+        const R = pts.map(([x, y]) => [cx + (x - cx) * co - (y - cy) * si, cy + (x - cx) * si + (y - cy) * co]);
+        for (const [ga, ea] of [[R[i], e1], [R[(i + 1) % n], e0]]) {   // sisi harus saling berhadapan: ujung ke ujung
+          const T = [ea[0] - ga[0], ea[1] - ga[1]], d = Math.hypot(T[0], T[1]);
+          if (d > DIST) continue;
+          const cost = d + Math.abs(r) * 2;
+          if (!best || cost < best.cost) best = { cost, pts: R.map(([x, y]) => [x + T[0], y + T[1]]) };
+        }
+      }
+    }
+  }
+  return best ? best.pts : null;
+}
+function ghostAt(hover) {
+  if (!hover) return null;
+  const sh = toolShape();
+  let ax, ay;
+  if (sh.axis) { ax = Math.round(hover.x - sh.w / 2); ay = Math.round(hover.y - sh.h / 2); }          // sudut lurus: mengikuti kotak
+  else { ax = Math.round((hover.x - sh.w / 2) * 100) / 100; ay = Math.round((hover.y - sh.h / 2) * 100) / 100; }   // sudut bebas: halus
+  ax = Math.max(0, Math.min(W - sh.w, ax)); ay = Math.max(0, Math.min(H - sh.h, ay));
+  let pts = orient(sh.pts.map(([x, y]) => [x + ax, y + ay]));
+  const v = ui.view;
+  const c = v && v.table.find(x => x.letter === ui.active);
+  const mine = !!(c && c.claims.includes(v.me));
+  let snapped = false;
+  if (mine && ui.magnet) {
+    const sn = magnetSnap(pts, v.myBoard.filter(p => p.card === ui.active));
+    if (sn) { pts = orient(sn); snapped = true; }
+  }
+  let err = null;
+  if (!mine) err = 'Pilih kartu aktif yang sudah diambil.';
+  else err = checkPlace(v.myBoard, ui.active, pts, 6 * c.vols.length);
+  return { pts, kind: sh.kind, err, snapped };
+}
+
+/* ---------- toast ---------- */
+function toast(msg, good) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'show ' + (good ? 'ok' : 'bad');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+}
+
+/* ---------- aksi ---------- */
+function act(a) {
+  if (ui.mode === 'guest') {
+    if (!conn || !conn.open) { toast('Tidak terhubung ke host.', false); return; }
+    conn.send({ t: 'act', a });
+    return;
+  }
+  const r = game.apply(ui.me, a);
+  if (r.msg) toast(r.msg, r.ok);
+  refresh();
+}
+function refresh() {
+  if (!game) return;
+  ui.view = game.view(ui.me);
+  fixActive();
+  render();
+  if (ui.mode === 'host' && conn && conn.open) conn.send({ t: 'view', v: game.view(2) });
+}
+function fixActive() {
+  const v = ui.view; if (!v) return;
+  const mine = v.table.filter(c => c.claims.includes(v.me)).map(c => c.letter);
+  if (!mine.includes(ui.active)) ui.active = mine[0] || null;
+}
+
+/* ---------- mode ---------- */
+function startLocal() {
+  game = new Game(); ui.mode = 'local'; ui.me = 1; ui.screen = 'game'; ui.active = null; refresh();
+}
+function genCode() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
+  for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
+  return s;
+}
+const VERSION = '2026-12-15b';                 // tampil di layar: pastikan kedua device memakai versi yang sama
+const HOST_OPEN_TIMEOUT = 12000;                // ms menunggu server perantara
+const JOIN_TIMEOUT = 25000;                     // ms menunggu koneksi langsung ke host
+/* Server bantu koneksi: STUN (mencari alamat) + TURN (relay cadangan bila jaringan memblokir koneksi langsung).
+   Server publik gratis bisa penuh/berubah. Untuk hasil paling andal, isi CUSTOM_ICE_SERVERS dengan TURN milikmu, misalnya:
+   { urls: 'turn:alamat-turn-kamu:443?transport=tcp', username: 'USER', credential: 'PASSWORD' }                       */
+const CUSTOM_ICE_SERVERS = [];
+const ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+].concat(CUSTOM_ICE_SERVERS);
+const peerOpts = () => ({ config: { iceServers: ICE_SERVERS, sdpSemantics: 'unified-plan' } });
+const NO_LIB = 'Library PeerJS gagal dimuat (internet mati, atau diblokir pemblokir iklan/VPN). Muat ulang halaman.';
+const NET_HELP = 'Coba: pastikan kedua device online, matikan VPN/pemblokir iklan, pakai Wi-Fi yang sama, lalu buat room baru.';
+
+function cleanupNet() {
+  try { if (conn) conn.close(); } catch (e) {}
+  try { if (peer) peer.destroy(); } catch (e) {}
+  peer = conn = null;
+}
+function netFail(msg) {                         // di lobi: tampil sebagai status; saat game berjalan: toast
+  if (ui.screen === 'game') toast(msg, false); else { ui.status = msg; render(); }
+}
+function hostRoom() {
+  if (typeof Peer === 'undefined') { ui.status = NO_LIB; render(); return; }
+  cleanupNet();
+  game = new Game(); ui.mode = 'host'; ui.me = 1; ui.code = genCode(); ui.screen = 'lobby'; ui.view = null;
+  ui.status = 'Menghubungi server perantara...'; render();
+  const me = peer = new Peer(PEER_PREFIX + ui.code, peerOpts());
+  const timer = setTimeout(() => { if (peer === me && !me.open) netFail('Tidak bisa menghubungi server perantara PeerJS. ' + NET_HELP); }, HOST_OPEN_TIMEOUT);
+  me.on('open', () => { clearTimeout(timer); if (peer !== me) return; ui.status = 'Menunggu lawan bergabung...'; render(); });
+  me.on('disconnected', () => { if (peer === me && !me.destroyed) { try { me.reconnect(); } catch (e) {} } });   // tab tertidur -> sambung lagi
+  me.on('connection', c => {
+    if (peer !== me) return;
+    if (conn && conn.open) { try { conn.close(); } catch (e) {} }
+    conn = c;
+    c.on('open', () => { ui.screen = 'game'; refresh(); toast('Lawan terhubung! Selamat bermain.', true); });
+    c.on('data', m => {
+      if (m && m.t === 'act') {
+        const r = game.apply(2, m.a);
+        try { c.send({ t: 'msg', ok: r.ok, text: r.msg }); } catch (e) {}
+        refresh();
+      }
+    });
+    c.on('close', () => { if (conn === c) toast('Lawan terputus. Dia bisa gabung lagi dengan kode yang sama.', false); });
+    c.on('iceStateChanged', st => { if (st === 'failed') toast('Koneksi ke lawan gagal dibuka (ICE failed). ' + NET_HELP, false); });
+  });
+  me.on('error', e => {
+    if (peer !== me) return;
+    if (e.type === 'unavailable-id') { hostRoom(); return; }
+    netFail('Error jaringan (' + e.type + '). ' + NET_HELP);
+  });
+}
+function joinRoom(code) {
+  code = (code || '').trim().toUpperCase();
+  if (code.length !== 4) { ui.status = 'Masukkan kode room 4 karakter.'; render(); return; }
+  if (typeof Peer === 'undefined') { ui.status = NO_LIB; render(); return; }
+  cleanupNet();
+  ui.mode = 'guest'; ui.me = 2; ui.code = code; ui.screen = 'lobby'; ui.view = null;
+  ui.status = 'Menghubungi server perantara...'; render();
+  const me = peer = new Peer(peerOpts());
+  let timer = setTimeout(() => { if (peer === me && !me.open) netFail('Tidak bisa menghubungi server perantara PeerJS. ' + NET_HELP); }, HOST_OPEN_TIMEOUT);
+  me.on('open', () => {
+    clearTimeout(timer); if (peer !== me) return;
+    ui.status = 'Mencari room ' + code + '...'; render();
+    const c = conn = me.connect(PEER_PREFIX + code, { reliable: true });
+    timer = setTimeout(() => {
+      if (conn === c && ui.screen !== 'game')
+        netFail('Room ditemukan, tetapi koneksi langsung ke host tidak berhasil dibuka. Biasanya jaringan (NAT/firewall/VPN/data seluler) memblokir koneksi antar-device. Tekan "Tes jaringan" untuk melihat penyebabnya. ' + NET_HELP);
+    }, JOIN_TIMEOUT);
+    c.on('open', () => { if (conn === c) { ui.status = 'Terhubung, menunggu data permainan...'; render(); } });
+    c.on('data', m => {
+      if (!m) return;
+      if (m.t === 'view') { clearTimeout(timer); ui.view = m.v; ui.screen = 'game'; fixActive(); render(); }
+      else if (m.t === 'msg' && m.text) toast(m.text, m.ok);
+    });
+    c.on('close', () => { if (conn === c) toast('Koneksi ke host terputus.', false); });
+    c.on('iceStateChanged', st => { if (st === 'failed' && ui.screen !== 'game') { clearTimeout(timer); netFail('Koneksi langsung ke host gagal (ICE failed). ' + NET_HELP); } });
+    c.on('error', e => { clearTimeout(timer); netFail('Error koneksi (' + (e && e.type) + '). ' + NET_HELP); });
+  });
+  me.on('error', e => {
+    if (peer !== me) return;
+    clearTimeout(timer);
+    netFail(e.type === 'peer-unavailable'
+      ? 'Room "' + code + '" tidak ditemukan. Cek kodenya, atau minta host membuat room baru (tab host mungkin tertutup atau tertidur).'
+      : 'Error jaringan (' + e.type + '). ' + NET_HELP);
+  });
+}
+function leave() {
+  cleanupNet(); game = null; ui.screen = 'lobby'; ui.mode = null; ui.view = null; ui.status = ''; render();
+}
+function testNetwork() {
+  if (typeof RTCPeerConnection === 'undefined') { ui.status = 'Browser ini tidak mendukung WebRTC. Coba Chrome/Safari terbaru.'; render(); return; }
+  ui.status = 'Menguji jaringan (sekitar 7 detik)...'; render();
+  const cnt = { host: 0, srflx: 0, relay: 0 };
+  let done = false, pc = null;
+  const finish = () => {
+    if (done) return; done = true;
+    try { pc && pc.close(); } catch (e) {}
+    const base = cnt.relay > 0 ? 'Hasil tes: jalur relay (TURN) tersedia ✓ — koneksi antar-device seharusnya bisa tersambung walau beda jaringan.'
+      : cnt.srflx > 0 ? 'Hasil tes: hanya STUN yang terjangkau, relay (TURN) tidak. Jika beda jaringan dan gagal, kemungkinan NAT ketat. Coba Wi-Fi yang sama atau jaringan lain, atau isi TURN sendiri (CUSTOM_ICE_SERVERS).'
+      : 'Hasil tes: tidak ada jalur WebRTC keluar. Jaringan ini (atau VPN / pemblokir) menutup UDP dan relay. Coba jaringan lain.';
+    ui.status = `${base} (host:${cnt.host} stun:${cnt.srflx} relay:${cnt.relay})`; render();
+  };
+  try {
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pc.onicecandidate = e => {
+      if (!e.candidate) { finish(); return; }
+      const m = / typ (host|srflx|relay)/.exec(e.candidate.candidate || '');
+      if (m) cnt[m[1]]++;
+    };
+    pc.createDataChannel('t');
+    pc.createOffer().then(o => pc.setLocalDescription(o)).catch(finish);
+  } catch (e) { finish(); return; }
+  setTimeout(finish, 7000);
+}
+function inviteUrl() { return location.href.split('#')[0].split('?')[0] + '?room=' + ui.code; }
+function shareRoom() {
+  const url = inviteUrl();
+  if (typeof navigator !== 'undefined' && navigator.share) { navigator.share({ title: 'Net Race', text: 'Ayo main Net Race! Kode room: ' + ui.code, url }).catch(() => {}); return; }
+  if (typeof navigator !== 'undefined' && navigator.clipboard) { navigator.clipboard.writeText(url).then(() => toast('Link undangan disalin.', true), () => toast(url, true)); return; }
+  toast(url, true);
+}
+
+/* ---------- render ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function renderLobby() {
+  const waiting = ui.mode === 'host';
+  return `<div class="lobby">
+    <h1>🍕 NET RACE</h1>
+    <div class="sub">Susun jaring-jaring box pizza lebih cepat dari lawanmu!</div>
+    ${waiting ? `
+      <div class="panel"><div class="muted">Kode room — berikan ke lawan:</div>
+        <div class="code">${esc(ui.code)}</div>
+        <div class="muted">Lawan buka halaman ini di device-nya, pilih "Gabung Room", masukkan kode. Atau kirim link undangan di bawah.</div>
+        <p><button class="primary" data-a="share">📋 Salin / bagikan link undangan</button></p>
+        <div class="muted"><b>Jangan tutup atau pindah dari halaman ini</b> sampai lawan bergabung.</div></div>
+      <div class="status">${esc(ui.status)}</div>
+      <p><button data-a="leave">Batal</button> <button data-a="nettest">🔍 Tes jaringan</button></p>`
+    : ui.mode === 'guest' ? `<div class="status">${esc(ui.status)}</div><p><button data-a="leave">Batal</button> <button data-a="nettest">🔍 Tes jaringan</button></p>`
+    : `<div class="menu">
+        <button class="primary" data-a="host">Buat Room (Host)</button>
+        <div class="row" style="justify-content:center">
+          <input id="codein" type="text" maxlength="4" placeholder="KODE" autocomplete="off">
+          <button data-a="join">Gabung Room</button>
+        </div>
+        <button data-a="local">Latihan 1 device (gantian)</button>
+        <button data-a="nettest">🔍 Tes jaringan</button>
+      </div>
+      <div class="status">${esc(ui.status)}</div>`}
+    <div class="muted" style="margin-top:14px">Versi ${VERSION}</div>
+    <details><summary>Aturan singkat</summary>
+      <div class="panel">
+        <ul>
+          <li>Masing-masing mulai dengan <b>Rp10.000</b>. Ada 3 kartu pesanan terbuka.</li>
+          <li><b>Ambil</b> kartu = bayar modal. Boleh ambil lebih dari satu kartu (modal dibayar penuh tiap kartu).</li>
+          <li>Susun jaring-jaring di papan 10×13. Box berbeda <b>tidak boleh bersentuhan sisi</b>.</li>
+          <li>Bidang bisa diputar <b>bebas 0–359°</b> (langkah 1°). Dekatkan sisinya ke bidang lain, lalu sisinya menempel otomatis (magnet).</li>
+          <li>Tekan <b>Selesai</b>. Yang <b>benar & tercepat</b> mendapat upah; lawan modalnya hangus.</li>
+          <li>Selesai bila kartu habis atau kedua pemain sepakat cukup. Uang terbanyak menang.</li>
+        </ul>
+      </div></details>
+  </div>`;
+}
+
+function boardSvg() {
+  const v = ui.view;
+  let s = `<svg id="board" viewBox="0 0 ${W * S} ${H * S}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<rect x="0" y="0" width="${W * S}" height="${H * S}" fill="var(--bg)" stroke="var(--line)"/>`;
+  for (let i = 1; i < W; i++) s += `<line x1="${i * S}" y1="0" x2="${i * S}" y2="${H * S}" stroke="var(--line)" stroke-width="1"/>`;
+  for (let j = 1; j < H; j++) s += `<line x1="0" y1="${j * S}" x2="${W * S}" y2="${j * S}" stroke="var(--line)" stroke-width="1"/>`;
+  for (const p of v.myBoard) {
+    const pts = p.pts.map(([x, y]) => `${x * S},${y * S}`).join(' ');
+    const cx = p.pts.reduce((a, q) => a + q[0], 0) / p.pts.length * S, cy = p.pts.reduce((a, q) => a + q[1], 0) / p.pts.length * S;
+    const el = (a, b) => Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    const lab = p.kind === 'rect' ? `${el(p.pts[0], p.pts[1])}×${el(p.pts[1], p.pts[2])}` : '△';
+    s += `<polygon points="${pts}" fill="${colorOf(p.card)}" fill-opacity="0.78" stroke="#111827" stroke-width="2" stroke-linejoin="round"/>`;
+    s += `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#fff" stroke="#00000066" stroke-width=".6" style="pointer-events:none">${p.card} ${lab}</text>`;
+  }
+  const g = ui.erase ? null : ghostAt(ui.hover);
+  if (g) {
+    const pts = g.pts.map(([x, y]) => `${x * S},${y * S}`).join(' ');
+    s += `<polygon points="${pts}" fill="${g.err ? '#dc2626' : g.snapped ? '#2563eb' : '#16a34a'}" fill-opacity="0.35" stroke="${g.err ? '#dc2626' : g.snapped ? '#2563eb' : '#16a34a'}" stroke-width="2" stroke-dasharray="5 4" style="pointer-events:none"/>`;
+  }
+  return s + '</svg>';
+}
+function renderBoardOnly() {
+  const el = document.getElementById('boardwrap');
+  if (el && ui.view) el.innerHTML = boardSvg();
+}
+
+function renderGame() {
+  const v = ui.view, me = v.me, opp = 3 - me;
+  const sc = p => `<div class="score p${p} ${p === me ? 'me' : ''}"><small>P${p}${p === me ? ' (kamu)' : ''}</small><b>${rp(v.money[p])}</b><span class="muted">menang balapan: ${v.wins[p]}</span></div>`;
+  const cards = v.table.map(c => {
+    const mine = c.claims.includes(me);
+    const pills = c.claims.map(p => `<span class="pill p${p}">P${p}</span>`).join('') || '<span class="muted">belum ada yang mengerjakan</span>';
+    const oc = v.oppCounts[c.letter] ? `<div class="muted">Lawan sudah memasang ${v.oppCounts[c.letter]} bidang</div>` : '';
+    return `<div class="card ${ui.active === c.letter ? 'active' : ''}" style="--c:${colorOf(c.letter)}">
+      <div class="badge">${c.letter}</div>
+      <div class="ctext"><b>${esc(c.text)}</b>
+        <div class="muted">modal ${rp(c.modal)} · upah ${rp(c.upah)}</div><div>${pills}</div>${oc}</div>
+      ${mine ? `<button data-a="select" data-v="${c.letter}" class="${ui.active === c.letter ? 'on' : ''}">${ui.active === c.letter ? 'Dipakai' : 'Pilih'}</button>`
+             : `<button class="primary" data-a="claim" data-v="${c.letter}" ${v.money[me] < c.modal ? 'disabled' : ''}>Ambil</button>`}
+    </div>`;
+  }).join('') || '<div class="muted">Tidak ada kartu di meja.</div>';
+
+  const t = ui.tool;
+  const sh = toolShape();
+  const chip = (k, label) => `<button data-a="kind" data-v="${k}" class="${t.kind === k ? 'on' : ''}">${label}</button>`;
+  const step = (key, label) => `<span class="stepper">${label}
+      <button data-a="step" data-v="${key}:-1">−</button><b>${t[key]}</b><button data-a="step" data-v="${key}:1">+</button></span>`;
+  const votedShuffle = v.votes.shuffle.includes(me), votedEnd = v.votes.end.includes(me);
+
+  return `
+  <div class="top">${sc(1)}${sc(2)}</div>
+  <div class="meta"><span>Sisa tumpukan: <b>${v.deck}</b> kartu</span>
+    <span>${ui.mode === 'local'
+      ? `Layar: <button data-a="swap" class="${me === 1 ? 'on' : ''}" ${me === 1 ? 'disabled' : ''}>P1</button> <button data-a="swap" class="${me === 2 ? 'on' : ''}" ${me === 2 ? 'disabled' : ''}>P2</button>`
+      : `Room ${esc(ui.code)} · v${VERSION}`}
+      <button data-a="leave">Keluar</button></span></div>
+  <div class="panel"><div class="cards">${cards}</div></div>
+  <div class="main">
+    <div><div id="boardwrap">${boardSvg()}</div></div>
+    <div>
+      <div class="panel tools">
+        <div class="muted" style="margin-bottom:6px">Kartu aktif: <b>${ui.active || '—'}</b> · bidang terpilih: <b>${t.kind === 'tri' ? 'segitiga 3-4-5' : t.kind === 'sq' ? '2×2' : t.w + '×' + t.h}</b></div>
+        <div class="chips">${chip('sq', 'Persegi 2×2')}${chip('rect', 'Persegi panjang')}${chip('tri', 'Segitiga 3-4-5')}</div>
+        ${t.kind === 'rect' ? `<div style="margin-bottom:8px">${step('w', 'lebar')}${step('h', 'tinggi')}</div>` : ''}
+        <div class="rotbox">
+          <svg id="prevsvg" class="prev" viewBox="${previewBox(sh)}" xmlns="http://www.w3.org/2000/svg" aria-label="pratinjau bidang">
+            <polygon id="prevpoly" points="${sh.pts.map(([x, y]) => `${x},${y}`).join(' ')}" fill="${ui.active ? colorOf(ui.active) : '#f97316'}" fill-opacity=".8" stroke="#111827" stroke-width=".12" stroke-linejoin="round"/>
+          </svg>
+          <div class="grow">
+            <div class="muted">Rotasi: <b id="rotlbl">${t.rot}°</b>${t.flip ? ' · dicerminkan' : ''} <span style="opacity:.7">(0–359°, langkah 1°)</span></div>
+            <input id="rotrange" type="range" min="0" max="359" step="1" value="${t.rot}" style="width:100%;margin:6px 0 2px" aria-label="sudut rotasi">
+            <div class="row">
+              <button data-a="rotd" data-v="-15">−15°</button><button data-a="rotd" data-v="-1">−1°</button>
+              <input id="rotnum" type="number" min="0" max="359" step="1" value="${t.rot}" aria-label="sudut (derajat)" style="width:64px;font:inherit;padding:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:center">
+              <button data-a="rotd" data-v="1">+1°</button><button data-a="rotd" data-v="15">+15°</button>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <button data-a="rotl" title="Putar 90° ke kiri (tombol Q)">↺ 90°</button>
+              <button data-a="rot" title="Putar 90° ke kanan (tombol R / E)">↻ 90°</button>
+              ${[0, 90, 180, 270].map(k => `<button data-a="rotto" data-v="${k}" class="${t.rot === k ? 'on' : ''}">${k}°</button>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button data-a="magnet" class="${ui.magnet ? 'on' : ''}" title="Saat bidang miring didekatkan ke sisi bidang lain, sisinya menempel otomatis">🧲 Tempel otomatis: ${ui.magnet ? 'ON' : 'OFF'}</button>
+          <button data-a="samekan" title="Samakan sudut dengan bidang terakhir di kartu ini">⟳ Samakan sudut</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button data-a="flip">⇋ Cermin</button>
+          <button data-a="erase" class="${ui.erase ? 'on' : ''}">${ui.erase ? '🗑 Mode hapus' : '🗑 Hapus'}</button>
+          <button data-a="undo">↶ Urungkan</button>
+        </div>
+        <div class="muted" style="margin-top:6px">Ketuk papan untuk memasang bidang. Mode hapus: ketuk bidang untuk menghapusnya.</div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary grow" data-a="submit" ${ui.active ? '' : 'disabled'}>✓ Selesai kartu ${ui.active || ''}</button>
+          <button data-a="clear" ${ui.active ? '' : 'disabled'}>Kosongkan</button>
+        </div>
+        ${v.cooldown ? `<div class="muted" style="margin-top:6px">Submit salah: jeda beberapa detik.</div>` : ''}
+        <div class="row" style="margin-top:10px">
+          <button data-a="shuffle" class="${votedShuffle ? 'on' : ''}">🔀 Acak ulang kartu${v.votes.shuffle.length ? ` (${v.votes.shuffle.length}/2)` : ''}</button>
+          <button data-a="end" class="${votedEnd ? 'on' : ''}">🏁 Cukup${v.votes.end.length ? ` (${v.votes.end.length}/2)` : ''}</button>
+        </div>
+      </div>
+      <details class="panel" open><summary>Alat bantu</summary>
+        <table class="t" style="margin-top:8px">
+          <tr><th>Bangun</th><th>Volume</th></tr>
+          <tr><td>Kubus</td><td>s × s × s</td></tr>
+          <tr><td>Balok</td><td>p × l × t</td></tr>
+          <tr><td>Prisma segitiga</td><td>(½ × a × t segitiga) × tinggi prisma</td></tr>
+        </table>
+        <table class="t" style="margin-top:8px">
+          <tr><th>Volume</th><th>Ukuran pizza</th></tr>
+          <tr><td>6</td><td>1 Slice</td></tr><tr><td>8</td><td>Personal</td></tr><tr><td>24</td><td>Sharing (3 orang)</td></tr>
+        </table>
+        <div class="muted" style="margin-top:6px">Alas: persegi 2×2 · segitiga siku-siku 3×4 (sisi miring 5).</div>
+      </details>
+      <div class="panel"><b>Kabar permainan</b><div class="log">${v.log.slice().reverse().map(x => `<div>${esc(x)}</div>`).join('')}</div></div>
+    </div>
+  </div>
+  ${v.finished ? `<div class="overlay"><div class="box"><h2>${v.winner === 0 ? 'Seri!' : (v.winner === me ? '🏆 Kamu menang!' : 'P' + v.winner + ' menang')}</h2>
+    <p>P1: ${rp(v.money[1])}<br>P2: ${rp(v.money[2])}</p><button class="primary" data-a="leave">Kembali ke menu</button></div></div>` : ''}`;
+}
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = (ui.screen === 'game' && ui.view) ? renderGame() : renderLobby();
+}
+
+/* ---------- event ---------- */
+function boardPoint(e) {
+  const svg = document.getElementById('board'); if (!svg) return null;
+  const r = svg.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function initUI() {
+  document.addEventListener('click', e => {
+    const svg = e.target.closest && e.target.closest('#board');
+    if (svg && ui.view) {
+      const pt = boardPoint(e); if (!pt) return;
+      if (ui.erase) {
+        const hit = ui.view.myBoard.slice().reverse().find(p => pointInPoly([pt.x, pt.y], orient(p.pts)));
+        if (hit) act({ type: 'remove', id: hit.id });
+        return;
+      }
+      ui.hover = pt;
+      const g = ghostAt(pt);
+      if (!g) return;
+      if (g.err) { toast(g.err, false); renderBoardOnly(); return; }
+      act({ type: 'place', card: ui.active, kind: g.kind, pts: g.pts });
+      return;
+    }
+    const b = e.target.closest && e.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    const a = b.dataset.a, val = b.dataset.v;
+    switch (a) {
+      case 'host': hostRoom(); return;
+      case 'join': joinRoom((document.getElementById('codein') || {}).value); return;
+      case 'local': startLocal(); return;
+      case 'leave': leave(); return;
+      case 'share': shareRoom(); return;
+      case 'nettest': testNetwork(); return;
+      case 'swap': ui.me = 3 - ui.me; ui.active = null; refresh(); return;
+      case 'claim': act({ type: 'claim', card: val }); if (ui.mode !== 'guest') { ui.active = val; refresh(); } else ui.active = val; return;
+      case 'select': ui.active = val; render(); return;
+      case 'kind': ui.tool.kind = val; render(); return;           // sudut & cermin tetap dipertahankan
+      case 'step': { const [k, d] = val.split(':'); ui.tool[k] = Math.max(1, Math.min(8, ui.tool[k] + Number(d))); render(); return; }
+      case 'rot': rotateTool(1); return;
+      case 'rotl': rotateTool(-1); return;
+      case 'rotto': setRot(val); return;
+      case 'rotd': setRot(ui.tool.rot + Number(val)); return;
+      case 'magnet': ui.magnet = !ui.magnet; render(); return;
+      case 'samekan': { const a = lastPieceAngle(); if (a === null) toast('Belum ada bidang di kartu ini.', false); else setRot(a); return; }
+      case 'flip': ui.tool.flip = !ui.tool.flip; render(); return;
+      case 'erase': ui.erase = !ui.erase; render(); return;
+      case 'undo': { const mine = ui.view.myBoard.filter(p => p.card === ui.active); if (mine.length) act({ type: 'remove', id: mine[mine.length - 1].id }); return; }
+      case 'submit': act({ type: 'submit', card: ui.active }); return;
+      case 'clear': act({ type: 'clear', card: ui.active }); return;
+      case 'shuffle': act({ type: 'shuffle' }); return;
+      case 'end': act({ type: 'end' }); return;
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (ui.screen !== 'game' || !ui.view) return;
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r' || k === 'e') { rotateTool(1); e.preventDefault(); }
+    else if (k === 'q') { rotateTool(-1); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { setRot(ui.tool.rot + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 15 : 1)); e.preventDefault(); }
+    else if (k === 'f') { ui.tool.flip = !ui.tool.flip; render(); e.preventDefault(); }
+  });
+  document.addEventListener('input', e => {                       // slider & kotak angka: perbarui langsung
+    const t = e.target;
+    if (!t || (t.id !== 'rotrange' && t.id !== 'rotnum')) return;
+    if (t.value === '' || !Number.isFinite(Number(t.value))) return;
+    setRot(t.value, t.id);
+  });
+  document.addEventListener('pointermove', e => {
+    const svg = e.target.closest && e.target.closest('#board');
+    if (!svg || !ui.view || ui.erase) return;
+    ui.hover = boardPoint(e); renderBoardOnly();
+  });
+  document.addEventListener('visibilitychange', () => {          // kembali ke tab: sambungkan lagi ke server perantara
+    if (!document.hidden && peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+  });
+  render();
+  let q = null;
+  try { q = new URLSearchParams(location.search).get('room'); } catch (e) {}
+  if (q) joinRoom(q);                                              // link undangan ?room=ABCD langsung bergabung
+}
+if (typeof document !== 'undefined' && typeof window !== 'undefined') initUI();
+</script>
+</body>
+</html>
